@@ -78,7 +78,10 @@ def writeToHbase(resultDf:DataFrame,TTABLE:String)={
 
 }
 
-
+  val cfDataBytes: Array[Byte] = Array('d');
+  val cfJsonBytes: Array[Byte] = Array('j');
+  val cfKeyBytes: Array[Byte] = Array('k', 'e', 'y');
+  val cfRBytes: Array[Byte] = Array('r');
   object claimRow {
     def convert(row: Row): (ImmutableBytesWritable, Put) = {
       val p = new Put(Bytes.toBytes(row.getAs("rowkey").toString))
