@@ -78,12 +78,13 @@ def writeToHbase(resultDf:DataFrame,TTABLE:String)={
 
 }
 
-  val cfDataBytes: Array[Byte] = Array('d');
-  val cfJsonBytes: Array[Byte] = Array('j');
-  val cfKeyBytes: Array[Byte] = Array('k', 'e', 'y');
-  val cfRBytes: Array[Byte] = Array('r');
-  object claimRow {
-    def convert(row: Row): (ImmutableBytesWritable, Put) = {
+   object claimRow {
+    def convert(row: Row,listOfColFamily : Array[Array[Byte]]): (ImmutableBytesWritable, Put) = {
+	
+	val cfDataBytes: Array[Byte] = listOfColFamily(0);
+  val cfJsonBytes: Array[Byte] = listOfColFamily(1);
+  val cfRBytes: Array[Byte] = listOfColFamily(2);
+  
       val p = new Put(Bytes.toBytes(row.getAs("rowkey").toString))
       p.add(cfKeyBytes, Bytes.toBytes("rxClaimId"), Bytes.toBytes(row.getAs("ClaimId").toString))
       p.add(cfKeyBytes, Bytes.toBytes("rxClaimSequenceNumber"), Bytes.toBytes(row.getAs("rxClaimSequenceNumber").toString))
@@ -130,8 +131,9 @@ def writeToHbase(resultDf:DataFrame,TTABLE:String)={
     jobConfig.setOutputFormat(classOf[TableOutputFormat])
     println("==============Hbase =======" + System.currentTimeMillis())
     val ClaimRowRDD = df.rdd
+	val listOfColFamily : Array[Array[Byte]] = Array(Array('d'),Array('j'),Array('r'))
     ClaimRowRDD.map {
-      case row => claimRow.convert(row)
+      case row => claimRow.convert(row,)
     }.saveAsHadoopDataset(jobConfig)
   }
 
