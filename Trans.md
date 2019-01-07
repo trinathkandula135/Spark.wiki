@@ -1,44 +1,19 @@
-import org.apache.spark.sql.SQLContext
-import org.apache.spark.{SparkConf, SparkContext}
-import org.apache.spark.sql.functions.col
+val filePath= "/home/lakki/suntrust_hl.csv"
 
-import scala.collection.mutable
+val stDF = sc.textFile(filePath)
+val filterRDD=stRDD.map(rec=>(rec.split(",")(1),rec.split(",")(4),rec.split(",")(6),rec.split(",")(7)))
 
-object HeirarchyClass {
-  def main (args: Array[String]): Unit = {
+var nodeNames = scala.collection.mutable.Map[String,String]()
+nodeNames = getNodeNamesInMap(filePath)
 
-    val conf = new SparkConf().setMaster("local[8]").setAppName("TestApp")
-    val sc = new SparkContext(conf)
-    val sqlConext = new SQLContext(sc)
+val bv = sc.broadcast(nodeNames)
 
-    var nodeNames = scala.collection.mutable.Map[String,String]()
-    val filePath = "/home/lakki/suntrust.csv"
-    //var nodeNames = mutable.Map[String,String]()
-    nodeNames = getNodeNamesInMap(sc, filePath)
-    val broadElement  = sc.broadcast(nodeNames)
-    val stDF = sqlConext.read.format("com.databricks.spark.csv").option("header","true").option("inferSchema","true").load(filePath)
-    import sqlConext.implicits._
-    val node_parent_DF=stDF.select($"name",col("parent_node"),col("level"),col("leaf"))
-    
-    val filterRDD = node_parent_DF.filter($"leaf"==="true")
-    
-  }
-
-
-  def getNodeNamesInMap(sc:SparkContext, filePath:String):scala.collection.mutable.Map[String,String]= {
+def getNodeNamesInMap( filePath:String):scala.collection.mutable.Map[String,String]= {
     val teamMap = scala.collection.mutable.HashMap[String, String]()
-    val sqlContext = new SQLContext(sc)
-    val sTrustDF = sqlContext.read.format("com.databricks.spark.csv").option("header", "true").option("inferSchema", "true").load(filePath)
-    import sqlContext.implicits._
-    val requiDF = sTrustDF.select($"name", col("parent_node"), col("level"))
-    val nodeRDD=requiDF.rdd
+    val stRDD = sc.textFile(filePath)
+    val nodeRDD = stRDD.map(rec=>(rec.split(",")(1),rec.split(",")(4),rec.split(",")(7))).collect.toList
     nodeRDD.map(rec=>{
-      val fields = rec.mkString.split(",")
-      teamMap.put(fields(0), fields(1)+"_"+fields(2))
-      //teamMap.put (rec(0), rec(1))
+      teamMap.put(rec._1, rec._2+"_"+rec._3)
     })
     teamMap
-  }
-
-
-  }
+}
