@@ -1,42 +1,34 @@
-val filePath = "/home/lakki/suntrust.csv"
+    val filePath = "/home/lakki/suntrust.csv"
     val sTrustDF = sqlContext.read.format("com.databricks.spark.csv").option("header", "true").option("inferSchema", "true").load(filePath)
     val mapRDD=sTrustDF.rdd.map(rec=>(rec.getString(1),rec.getString(4)))
-    //cost Center data, reading in name,parent_node, name:description, parent_node:description
     val costCenRDD = sTrustDF.rdd.map(rec=>(rec.getString(1),rec.getString(4)+"::"+rec.getString(2)))
-    val brodMaps = sc.broadcast(mapRDD.collectAsMap())
+    // Broadcast the cost center Map in distributed cache.
+    val costCenMap = sc.broadcast(costCenRDD.collectAsMap())
     val finalMap=mapRDD.map(rec=> {
       var parent_nodes=rec._2
       var keyNode = parent_nodes
       while(!keyNode.equals("NONE")){
-       // var parent_node = brodMaps.value.getOrElse(keyNode, "NONE")
-        keyNode=brodMaps.value.getOrElse(keyNode, "NONE")//parent_node
+        keyNode=costCenMap.value.getOrElse(keyNode, "NONE")//parent_node
+        keyNode = keyNode.split("::")(0)
         if(!keyNode.equals("NONE"))
-        parent_nodes=parent_nodes+"|"+keyNode
+          parent_nodes=parent_nodes+"|"+keyNode
       }
       (rec._1,parent_nodes)
     })
-
-    // destoring the broadcast variable which is of no use.
-    brodMaps.destroy()
-
-    // Broadcast the cost center Map in distributed cache.
-    val costCenMap = sc.broadcast(costCenRDD.collectAsMap())
-
+    
     /**
       * The following code is required if the Node,Parent_Node chain data need to store
       * else where in CSV format through Data frame.
       *
       */
 
-    /*val schema = new StructType()
-      .add(StructField("node", StringType, true))
-      .add(StructField("parentList", StringType, true))
+    val schema = new StructType().add(StructField("node", StringType, true)).add(StructField("parentList", StringType, true))
     val finalDF=sqlContext.createDataFrame(finalMap.map(rec=>Row(rec._1,rec._2)),schema)
+    
+   // finalDF.write.format("com.databricks.spark.csv").save("path")
 
-    finalDF.write.format("com.databricks.spark.csv").save("path")*/
-
-    //Check the output of map transformation.
-    finalMap.collect.foreach(println)
+    //Check the output of finalDF dataframe.
+    finalDF.show(false)
 
     /**
       * creation of CostCenter Map2
@@ -63,11 +55,11 @@ val filePath = "/home/lakki/suntrust.csv"
       * Save the Cost Center Map2 else where in CSV format through df.
       *
       */
-    val costSchema = new StructType()
-      .add(StructField("node", StringType, true))
-      .add(StructField("parentList", StringType, true))
-    val finalCostCenterDF=sqlContext.createDataFrame(finalMap.map(rec=>Row(rec._1,rec._2)),costSchema)
+    val costSchema = new StructType().add(StructField("node", StringType, true)).add(StructField("nodeDescList", StringType, true))
+    val finalCostCenterDF=sqlContext.createDataFrame(costCtrMap.map(rec=>Row(rec._1,rec._2)),costSchema)
 
-    finalCostCenterDF.write.format("com.databricks.spark.csv").save("path")
-   // Just to view the result on the console. remove it when running in spark-submit 
-    costCtrMap.collect.foreach(println)
+    val mergedDF =finalCostCenterDF.join(finalDF, finalCostCenterDF("node")===finalDF("node")).select(finalCostCenterDF("node"),finalCostCenterDF("nodeDescList"),finalDF("parentList"))
+    mergedDF.write.format("com.databricks.spark.csv").save("path")
+    
+    // to view the merged output
+    mergedDF.show(false)
