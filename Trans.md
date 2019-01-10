@@ -1,5 +1,4 @@
-Hello Trinath,
-PFA,
+
 The complete code that you can store the output in CSV format.
 val filePath = "/home/lakki/suntrust.csv"
     val sTrustDF = sqlContext.read.format("com.databricks.spark.csv").option("header", "true").option("inferSchema", "true").load(filePath)
